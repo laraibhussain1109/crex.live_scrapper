@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Match Details</title>
+    
+    <link href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container mt-5">
+        <h1 class="text-center mb-4">Match Details</h1>
+
+        
+        <div id="scores-container" class="row"></div>
+
+        
+        <div id="squads-container" class="row mt-4"></div>
+    </div>
+
+    
+    <script>
+        async function fetchMatchDetails() {
+            const response = await fetch(window.location.href + '-data');
+            const match = await response.json();
+            
+            const scoresContainer = document.getElementById('scores-container');
+            scoresContainer.innerHTML = '<h2>Scores</h2>';
+
+            for (const [team, score] of Object.entries(match.scores)) {
+                const scoreCard = `
+                    <div class="col-md-4 mb-3">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-body text-center">
+                                <h5 class="card-title">${team}</h5>
+                                <p class="card-text">Score: ${score}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                scoresContainer.insertAdjacentHTML('beforeend', scoreCard);
+            }
+
+            const squadsContainer = document.getElementById('squads-container');
+            squadsContainer.innerHTML = '<h2>Squads</h2>';
+
+            for (const [team, players] of Object.entries(match.squads)) {
+                const playerList = players.map(player => `<li>${player}</li>`).join('');
+                const squadCard = `
+                    <div class="col-md-6 mb-3">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-body">
+                                <h5 class="card-title text-center">${team}</h5>
+                                <ul>${playerList}</ul>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                squadsContainer.insertAdjacentHTML('beforeend', squadCard);
+            }
+        }
+
+        
+        fetchMatchDetails();
+        setInterval(fetchMatchDetails, 5000);
+    </script>
+    
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</body>
+</html>
