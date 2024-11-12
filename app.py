@@ -1,3 +1,5 @@
+import json
+import os
 from flask import Flask, render_template, jsonify
 import requests
 from bs4 import BeautifulSoup
@@ -21,6 +23,25 @@ css_selectors = {
     'link': 'a'
 }
 
+# Path to JSON files
+match_links_file = 'match_links.json'
+match_details_file = 'match_details.json'
+
+
+def save_to_json(data, filename):
+    """Save data to a JSON file."""
+    with open(filename, 'w') as f:
+        json.dump(data, f)
+
+
+def load_from_json(filename):
+    """Load data from a JSON file if it exists."""
+    if os.path.exists(filename):
+        with open(filename, 'r') as f:
+            return json.load(f)
+    return None
+
+
 def get_match_links(url, css_selectors, base_url):
     """
     Scrapes main page to retrieve basic match info and relative links.
@@ -40,8 +61,7 @@ def get_match_links(url, css_selectors, base_url):
         date = match.select_one(css_selectors['date']).get_text(strip=True) if match.select_one(css_selectors['date']) else 'N/A'
         link_tag = match.select_one(css_selectors['link'])
         relative_link = link_tag['href'] if link_tag and 'href' in link_tag.attrs else 'N/A'
-        
-        
+
         match_details = {
             'team1': team1,
             'team2': team2,
@@ -51,12 +71,20 @@ def get_match_links(url, css_selectors, base_url):
             'link': relative_link  
         }
         matches.append(match_details)
+    
+    # Save to JSON file
+    save_to_json(matches, match_links_file)
     return matches
+
 
 @cache.cached(timeout=10, key_prefix='match_links')
 def get_cached_match_links():
     """Cached function to retrieve match links."""
+    data = load_from_json(match_links_file)
+    if data:
+        return data
     return get_match_links(url, css_selectors, base_url)
+
 
 def get_match_details(match_url):
     full_url = urljoin(base_url, match_url)
@@ -77,11 +105,18 @@ def get_match_details(match_url):
         players = [player.get_text(strip=True) for player in squad_section.select('div.batsmen-name')]
         if team_name != 'N/A':
             squads[team_name] = players
-    return {'scores': scores, 'squads': squads}
+    
+    match_data = {'scores': scores, 'squads': squads}
+
+    # Save match details to JSON
+    save_to_json(match_data, match_details_file)
+    return match_data
+
 
 @app.route('/')
 def index():
     return render_template('index.html')
+
 
 @app.route('/matches-data')
 def matches_data():
@@ -89,9 +124,11 @@ def matches_data():
     matches = get_cached_match_links()
     return jsonify(matches)
 
+
 @app.route('/match/<path:match_url>')
 def match_detail(match_url):
     return render_template('match_detail.html')
+
 
 @app.route('/match/<path:match_url>-data')
 @cache.cached(timeout=10)
@@ -99,6 +136,7 @@ def match_detail_data(match_url):
     """Fetch match details and cache them to reduce load time."""
     detailed_info = get_match_details(match_url)
     return jsonify(detailed_info)
+
 
 if __name__ == '__main__':
     app.run(debug=True)
